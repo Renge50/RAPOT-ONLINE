@@ -72,7 +72,7 @@ async function bukaKelas(id) {
     n.data.forEach(r => S.nilai[r.siswa_id + "_" + r.mapel_id] = Object.assign({ f: {}, fa: {}, s: [], sas: null }, r.data));
   }
   try { localStorage.setItem("kelas", id); } catch (e) {}
-  S.view = walas() ? { t: "dashboard" } : { t: "mapel", id: mapelBoleh()[0]?.id, sub: "f" };
+  S.view = { t: "dashboard" };
   render();
 }
 
@@ -81,7 +81,7 @@ function render() {
   const same = v => v.t === S.view.t && v.id === S.view.id;
   const body = h("main", { class: "main" });
   const routes = [];
-  if (walas()) routes.push({ label: "Ringkasan", icon: "⌂", view: { t: "dashboard" }, group: "UTAMA" });
+  routes.push({ label: "Home", icon: "⌂", view: { t: "dashboard" }, group: "MENU UTAMA" });
   if (walas()) routes.push({ label: "Data Siswa", icon: "▦", view: { t: "siswa" }, group: "DATA MASTER" });
   mapelBoleh().forEach(m => routes.push({ label: m.nama.trim(), icon: "▤", view: { t: "mapel", id: m.id, sub: S.view.t === "mapel" && S.view.id === m.id ? S.view.sub : "f" }, group: "INTRAKURIKULER" }));
   if (walas()) {
@@ -133,28 +133,62 @@ function render() {
 
 function viewDashboard(root) {
   const siswaCount = S.siswa.length;
-  const mapelCount = mapelBoleh().length;
-  const totalEntries = S.siswa.reduce((sum, s) => sum + mapelBoleh().reduce((n, m) => {
+  const accessibleMapel = mapelBoleh();
+  const mapelCount = accessibleMapel.length;
+  const totalEntries = S.siswa.reduce((sum, s) => sum + accessibleMapel.reduce((n, m) => {
     const d = nv(s.id, m.id);
     return n + Object.values(d.f || {}).filter(Calc.isn).length + Object.values(d.fa || {}).filter(Calc.isn).length + (d.s || []).filter(Calc.isn).length + (Calc.isn(d.sas) ? 1 : 0);
   }, 0), 0);
-  const quick = [];
-  if (walas()) quick.push(["Data Siswa", "Periksa identitas, panggilan, kehadiran, dan catatan peserta didik.", { t: "siswa" }, "▦"]);
-  const firstMapel = mapelBoleh()[0];
-  if (firstMapel) quick.push(["Input Penilaian", "Lanjutkan pengisian formatif dan asesmen sumatif mata pelajaran.", { t: "mapel", id: firstMapel.id, sub: "f" }, "▤"]);
+  const allPossible = S.siswa.length * accessibleMapel.reduce((n, m) => n + Object.keys(S.tp[m.id] || {}).length * 2 + 1, 0);
+  const percent = allPossible ? Math.min(100, Math.round(totalEntries / allPossible * 100)) : 0;
+  const openView = view => { S.view = view; render(); };
+  const cards = [];
+  if (walas()) cards.push({ title: "Data Peserta Didik", desc: "Kelola identitas, panggilan, kehadiran, dan catatan wali kelas.", icon: "▦", tag: "DATA MASTER", view: { t: "siswa" } });
+  if (accessibleMapel.length) cards.push({ title: "Input Penilaian", desc: "Isi nilai formatif, asesmen sumatif, dan pantau capaian TP.", icon: "✎", tag: "PENILAIAN", view: { t: "mapel", id: accessibleMapel[0].id, sub: "f" } });
   if (walas()) {
-    quick.push(["Rekap Nilai Akhir", "Lihat nilai akhir dan peringkat peserta didik.", { t: "na" }, "▥"]);
-    quick.push(["Lihat Rapor", "Pilih peserta didik dan tinjau hasil belajar sebelum dicetak.", { t: "rapor" }, "▧"]);
+    cards.push({ title: "Rekap Nilai Akhir", desc: "Tinjau nilai akhir setiap mata pelajaran dan peringkat kelas.", icon: "▤", tag: "REKAPITULASI", view: { t: "na" } });
+    cards.push({ title: "Rapor Peserta Didik", desc: "Periksa hasil belajar dan siapkan rapor untuk dicetak.", icon: "▧", tag: "DOKUMEN", view: { t: "rapor" } });
   }
   root.append(
-    h("div", { class: "page-heading" }, h("div", {}, h("div", { class: "eyebrow" }, "PUSAT KENDALI AKADEMIK"), h("h1", {}, "Ringkasan Kelas"), h("p", {}, `Selamat bekerja, ${S.profil.nama || "Bapak/Ibu Guru"}. Berikut ringkasan data kelas yang sedang dibuka.`)), h("div", { class: "class-pill" }, "KELAS ", S.sekolah.kelas || "-")),
-    h("section", { class: "stats-grid" },
-      h("article", { class: "stat-card" }, h("div", { class: "stat-icon green" }, "▦"), h("div", {}, h("span", {}, "Peserta Didik"), h("strong", {}, siswaCount), h("small", {}, "Data siswa pada kelas aktif"))),
-      h("article", { class: "stat-card" }, h("div", { class: "stat-icon gold" }, "▤"), h("div", {}, h("span", {}, "Mata Pelajaran"), h("strong", {}, mapelCount), h("small", {}, "Mata pelajaran yang dapat diakses"))),
-      h("article", { class: "stat-card" }, h("div", { class: "stat-icon blue" }, "✓"), h("div", {}, h("span", {}, "Entri Penilaian"), h("strong", {}, totalEntries), h("small", {}, "Nilai yang sudah terisi")))
+    h("section", { class: "home-hero" },
+      h("div", { class: "home-hero-copy" },
+        h("div", { class: "home-kicker" }, "SISTEM INFORMASI AKADEMIK · SD MUTIF 6"),
+        h("h1", {}, "Selamat datang, ", S.profil.nama || "Bapak/Ibu Guru", "!"),
+        h("p", {}, "Semua kebutuhan pengelolaan rapor dalam satu tempat. Pilih pekerjaan yang ingin dilanjutkan hari ini."),
+        h("div", { class: "home-meta" },
+          h("span", {}, "◷  Semester ", S.sekolah.semester || "-"),
+          h("span", {}, "▣  Tahun Pelajaran ", S.sekolah.tahun || "-")
+        )
+      ),
+      h("div", { class: "home-hero-mark" }, h("span", {}, "M6"), h("small", {}, "RAPOR ONLINE"))
     ),
-    h("section", { class: "dashboard-section" }, h("div", { class: "section-heading" }, h("div", {}, h("h2", {}, "Akses Cepat"), h("p", {}, "Pilih bagian yang ingin dikerjakan."))), h("div", { class: "quick-grid" }, quick.map(([title, desc, view, icon]) => h("button", { class: "quick-card", onclick: () => { S.view = view; render(); } }, h("span", { class: "quick-icon" }, icon), h("strong", {}, title), h("span", {}, desc), h("span", { class: "quick-arrow" }, "Buka bagian →"))))),
-    h("section", { class: "dashboard-note" }, h("span", { class: "note-icon" }, "i"), h("div", {}, h("strong", {}, "Penyimpanan otomatis"), h("p", {}, "Perubahan data dan nilai disimpan ke database setelah pengisian. Pastikan indikator penyimpanan menunjukkan status Tersimpan sebelum berpindah halaman.")))
+    h("section", { class: "home-stats" },
+      h("article", { class: "home-stat" }, h("span", { class: "home-stat-icon" }, "♧"), h("div", {}, h("small", {}, "Peserta Didik"), h("strong", {}, siswaCount), h("em", {}, "Kelas aktif"))),
+      h("article", { class: "home-stat" }, h("span", { class: "home-stat-icon gold" }, "▤"), h("div", {}, h("small", {}, "Mata Pelajaran"), h("strong", {}, mapelCount), h("em", {}, "Sesuai hak akses"))),
+      h("article", { class: "home-stat" }, h("span", { class: "home-stat-icon blue" }, "✓"), h("div", {}, h("small", {}, "Entri Penilaian"), h("strong", {}, totalEntries), h("em", {}, "Data nilai tersimpan")))
+    ),
+    h("section", { class: "home-section" },
+      h("div", { class: "home-section-head" }, h("div", {}, h("div", { class: "home-eyebrow" }, "MULAI DARI SINI"), h("h2", {}, "Menu pekerjaan"), h("p", {}, "Pilih salah satu menu untuk membuka lembar kerja."))),
+      h("div", { class: "home-menu-grid" }, cards.map(c => h("button", { class: "home-menu-card", onclick: () => openView(c.view) },
+        h("span", { class: "home-menu-tag" }, c.tag),
+        h("span", { class: "home-menu-icon" }, c.icon),
+        h("strong", {}, c.title),
+        h("span", { class: "home-menu-desc" }, c.desc),
+        h("span", { class: "home-menu-link" }, "Buka menu  →")
+      )))
+    ),
+    h("section", { class: "home-lower-grid" },
+      h("article", { class: "home-progress-card" },
+        h("div", { class: "home-section-head compact" }, h("div", {}, h("div", { class: "home-eyebrow" }, "PEMANTAUAN"), h("h2", {}, "Aktivitas penilaian"))),
+        h("div", { class: "home-progress-row" }, h("span", {}, "Jumlah entri yang sudah diisi"), h("strong", {}, totalEntries.toLocaleString("id-ID"))),
+        h("div", { class: "home-progress-track" }, h("span", { style: `width:${percent}%` })),
+        h("div", { class: "home-progress-foot" }, h("span", {}, "Progres indikatif berdasarkan entri nilai"), h("strong", {}, percent + "%"))
+      ),
+      h("article", { class: "home-help-card" },
+        h("span", { class: "home-help-icon" }, "i"),
+        h("div", {}, h("strong", {}, "Perubahan tersimpan otomatis"), h("p", {}, "Nilai dan perubahan data dikirim ke database. Perhatikan status penyimpanan di bagian atas sebelum menutup halaman."))
+      )
+    )
   );
 }
 // Enter = pindah ke baris bawah (seperti Excel)
